@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Za Anu</title>
+    <style>
+        /* ── CSS STYLES ── */
+        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&display=swap');
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg-deep: #12090b;
+            --bg-mid: #1f0f13;
+            --soft-red: #ff4d6d;
+            --label-pink: #ffb3c1;
+        }
+
+        html, body {
+            width: 100%; height: 100%;
+            background: radial-gradient(circle at center, var(--bg-mid) 0%, var(--bg-deep) 100%);
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden;
+            font-family: 'Cormorant Garamond', serif;
+        }
+
+        #bokeh { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+        .heart-bg { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+        
+        .heart {
+            position: absolute;
+            color: var(--soft-red);
+            opacity: 0;
+            animation: heartFloat 6s linear infinite;
+        }
+
+        @keyframes heartFloat {
+            0% { transform: translateY(110vh) scale(0.5); opacity: 0; }
+            20% { opacity: 0.4; }
+            80% { opacity: 0.4; }
+            100% { transform: translateY(-10vh) scale(1.2) rotate(20deg); opacity: 0; }
+        }
+
+        .scene {
+            position: relative;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 36px;
+            z-index: 10;
+        }
+
+        .label {
+            color: var(--label-pink);
+            font-size: 0.9rem;
+            letter-spacing: 0.42em;
+            text-transform: uppercase;
+            font-style: italic;
+            user-select: none;
+            text-shadow: 0 0 10px rgba(255,179,193,0.4);
+        }
+
+        .flower-btn {
+            position: relative;
+            width: 200px; height: 200px;
+            cursor: pointer;
+            background: none; border: none; outline: none;
+        }
+
+        .flower-svg {
+            width: 100%; height: 100%;
+            overflow: visible;
+            transition: filter 0.6s ease, transform 0.4s ease;
+        }
+
+        .flower-btn:hover .flower-svg {
+            filter: drop-shadow(0 0 25px rgba(255, 192, 203, 0.6));
+            transform: scale(1.05);
+        }
+
+        .ripple-ring {
+            position: absolute; top: 50%; left: 50%;
+            width: 200px; height: 200px;
+            border-radius: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            border: 1.5px solid rgba(255, 182, 193, 0.4);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .flower-btn.blooming .ripple-ring:nth-child(1) { animation: rippleOut 1.2s 0.0s ease-out forwards; }
+        .flower-btn.blooming .ripple-ring:nth-child(2) { animation: rippleOut 1.2s 0.18s ease-out forwards; }
+        .flower-btn.blooming .ripple-ring:nth-child(3) { animation: rippleOut 1.2s 0.36s ease-out forwards; }
+
+        @keyframes rippleOut {
+            0%   { transform: translate(-50%,-50%) scale(0.3); opacity: 0.8; }
+            100% { transform: translate(-50%,-50%) scale(3); opacity: 0; }
+        }
+
+        .glow-orb {
+            position: absolute; top: 50%; left: 50%;
+            width: 130px; height: 130px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 105, 180, 0.15) 0%, transparent 70%);
+            transform: translate(-50%, -50%);
+            animation: glowPulse 4s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes glowPulse {
+            0%,100% { opacity: 0.4; transform: translate(-50%,-50%) scale(1); }
+            50%      { opacity: 0.8; transform: translate(-50%,-50%) scale(1.2); }
+        }
+
+        .hint {
+            position: absolute; bottom: -42px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.8rem; color: var(--label-pink); opacity: 0.6;
+        }
+
+        /* ── YOUTUBE VIDEO OVERLAY ── */
+        #videoContainer {
+            position: fixed;
+            inset: 0;
+            width: 100%; height: 100%;
+            background: black;
+            display: none;
+            z-index: 50;
+            opacity: 0;
+            transition: opacity 1.5s ease;
+        }
+
+        #videoContainer.active {
+            display: block;
+            opacity: 1;
+        }
+
+        #player {
+            width: 100%; height: 100%;
+            pointer-events: none; /* User can't click pause on the video directly */
+        }
+
+        .scanlines {
+            position: fixed; inset: 0;
+            background: repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(255, 0, 80, 0.03) 3px);
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bokeh"></canvas>
+    <div class="heart-bg" id="heartBg"></div>
+    <div class="scanlines"></div>
+
+    <div class="scene">
+        <span class="label">za tebe ♡</span>
+        <button class="flower-btn" id="flowerBtn" aria-label="Bloom Lily">
+            <div class="ripple-ring"></div>
+            <div class="ripple-ring"></div>
+            <div class="ripple-ring"></div>
+            <div class="glow-orb"></div>
+            <svg class="flower-svg" id="flowerSvg" viewBox="-110 -110 220 220">
+                <defs>
+                    <radialGradient id="petalGrad" cx="50%" cy="80%" r="70%">
+                        <stop offset="0%"   stop-color="#ffffff" />
+                        <stop offset="40%"  stop-color="#fff5f7" />
+                        <stop offset="100%" stop-color="#ffdee5" />
+                    </radialGradient>
+                    <linearGradient id="innerPetalGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%"  stop-color="#ffffff"/>
+                        <stop offset="100%" stop-color="#ffeef2"/>
+                    </linearGradient>
+                    <radialGradient id="centerGrad" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%"   stop-color="#fff8e1"/>
+                        <stop offset="60%"  stop-color="#ffecb3"/>
+                        <stop offset="100%" stop-color="#ffd54f"/>
+                    </radialGradient>
+                    <filter id="petalShadow">
+                        <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgba(255,100,150,0.2)"/>
+                    </filter>
+                </defs>
+                <g id="outerPetals"></g>
+                <g id="innerPetals"></g>
+                <g id="centerGroup"><circle r="13" fill="url(#centerGrad)"/></g>
+            </svg>
+            <span class="hint">❤</span>
+        </button>
+    </div>
+
+    <!-- YouTube Container -->
+    <div id="videoContainer">
+        <div id="player"></div>
+    </div>
+
+    <!-- 1. Load YouTube IFrame API -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+
+    <script>
+        // ── 1. BOKEH BACKGROUND ──
+        (function initBokeh() {
+            const canvas = document.getElementById('bokeh');
+            const ctx = canvas.getContext('2d');
+            let W, H, particles = [];
+            const resize = () => { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; };
+            const makeParticle = () => ({
+                x: Math.random() * W, y: Math.random() * H,
+                r: Math.random() * 5 + 2, alpha: Math.random() * 0.3 + 0.1,
+                vx: (Math.random() - 0.5) * 0.2, vy: (Math.random() - 0.5) * 0.2,
+                hue: Math.random() < 0.5 ? 350 : 40,
+            });
+            const draw = () => {
+                ctx.clearRect(0, 0, W, H);
+                particles.forEach(p => {
+                    ctx.beginPath();
+                    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2);
+                    g.addColorStop(0, `hsla(${p.hue}, 100%, 85%, ${p.alpha})`);
+                    g.addColorStop(1, 'transparent');
+                    ctx.fillStyle = g; ctx.arc(p.x, p.y, p.r * 2, 0, Math.PI * 2); ctx.fill();
+                    p.x += p.vx; p.y += p.vy;
+                    if (p.x < 0 || p.x > W) p.vx *= -1; if (p.y < 0 || p.y > H) p.vy *= -1;
+                });
+                requestAnimationFrame(draw);
+            };
+            window.addEventListener('resize', resize);
+            resize();
+            particles = Array.from({length: 60}, makeParticle);
+            draw();
+        })();
+
+        // ── 2. FLOATING HEARTS ──
+        (function initHearts() {
+            const bg = document.getElementById('heartBg');
+            for (let i = 0; i < 15; i++) {
+                setTimeout(() => {
+                    const heart = document.createElement('div');
+                    heart.className = 'heart'; heart.innerHTML = '❤';
+                    heart.style.left = Math.random() * 100 + 'vw';
+                    heart.style.animationDuration = (Math.random() * 3 + 4) + 's';
+                    heart.style.fontSize = (Math.random() * 10 + 10) + 'px';
+                    bg.appendChild(heart);
+                }, i * 600);
+            }
+        })();
+
+        // ── 3. SVG PETAL GENERATION ──
+        (function generatePetals() {
+            const svgNS = 'http://www.w3.org/2000/svg';
+            const outerGroup = document.getElementById('outerPetals');
+            const innerGroup = document.getElementById('innerPetals');
+            const getPath = (w, h) => `M0,0 C-${w},-${h*0.2} -${w},-${h*0.7} 0,-${h} C${w},-${h*0.7} ${w},-${h*0.2} 0,0 Z`;
+            for (let i = 0; i < 6; i++) {
+                const g = document.createElementNS(svgNS, 'g');
+                g.setAttribute('transform', `rotate(${i * 60})`);
+                const p = document.createElementNS(svgNS, 'path');
+                p.setAttribute('d', getPath(28, 85)); p.setAttribute('fill', 'url(#petalGrad)');
+                p.setAttribute('filter', 'url(#petalShadow)'); p.setAttribute('transform', 'translate(0, -15)');
+                g.appendChild(p); outerGroup.appendChild(g);
+
+                const g2 = document.createElementNS(svgNS, 'g');
+                g2.setAttribute('transform', `rotate(${i * 60 + 30})`);
+                const p2 = document.createElementNS(svgNS, 'path');
+                p2.setAttribute('d', getPath(22, 70)); p2.setAttribute('fill', 'url(#innerPetalGrad)');
+                p2.setAttribute('transform', 'translate(0, -10)');
+                g2.appendChild(p2); innerGroup.appendChild(g2);
+            }
+        })();
+
+        // ── 4. YOUTUBE API INTEGRATION ──
+        let player;
+        const videoContainer = document.getElementById('videoContainer');
+        const btn = document.getElementById('flowerBtn');
+        let bloomed = false;
+        let animating = false;
+
+        function onYouTubeIframeAPIReady() {
+            player = new YT.Player('player', {
+                height: '100%',
+                width: '100%',
+                videoId: 'mV7Z7rhVRqQ', 
+                playerVars: {
+                    'autoplay': 0,
+                    'controls': 0,
+                    'rel': 0,
+                    'modestbranding': 1,
+                    'loop': 1,
+                    'mute': 0,
+                    'iv_load_policy': 3
+                },
+                events: {
+                    'onReady': () => console.log("Player Ready")
+                }
+            });
+        }
+
+        function setFlowerState(isOpen) {
+            const outer = document.querySelectorAll('#outerPetals g');
+            const inner = document.querySelectorAll('#innerPetals g');
+            outer.forEach((g, i) => {
+                g.style.transition = "transform 1.2s cubic-bezier(0.4, 0, 0.2, 1)";
+                g.style.transform = `rotate(${i * 60}deg) scale(${isOpen ? 1 : 0.2})`;
+            });
+            inner.forEach((g, i) => {
+                g.style.transition = "transform 1.2s 0.1s cubic-bezier(0.4, 0, 0.2, 1)";
+                g.style.transform = `rotate(${i * 60 + 30}deg) scale(${isOpen ? 1 : 0.1})`;
+            });
+        }
+
+        // Initialize Closed
+        setFlowerState(false);
+
+        btn.addEventListener('click', () => {
+            if (animating || !player) return;
+            animating = true;
+
+            if (!bloomed) {
+                // 1. Show container & Play
+                videoContainer.style.display = "block";
+                player.playVideo();
+
+                // 2. Delayed fade in for smooth feel
+                setTimeout(() => {
+                    videoContainer.classList.add('active');
+                }, 100);
+
+                btn.classList.add('blooming', 'bloomed');
+                setFlowerState(true);
+                bloomed = true;
+            } else {
+                // Fade out
+                videoContainer.classList.remove('active');
+                setTimeout(() => {
+                    player.pauseVideo();
+                    videoContainer.style.display = "none";
+                }, 1500);
+
+                setFlowerState(false);
+                btn.classList.remove('bloomed');
+                bloomed = false;
+            }
+
+            setTimeout(() => {
+                animating = false;
+                btn.classList.remove('blooming');
+            }, 1500);
+        });
+    </script>
+</body>
+</html>
